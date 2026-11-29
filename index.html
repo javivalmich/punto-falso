@@ -17,6 +17,8 @@ fetch(D+'manifest.json',{cache:'no-store'}).then(function(r){if(r.ok)ir()}).catc
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(e){if(e.data==='mudanza')ir()});
 })();</script>
 <title>Punto Falso</title>
+<script>/* Banner de Safari (iPhone): «Abrir» si tienen la app (entra en la sala del enlace) y «Ver» si no (App Store) */
+document.write('<meta name="apple-itunes-app" content="app-id=6821636943, app-argument='+location.href.replace(/"/g,'%22')+'">');</script>
 <meta name="description" content="Punto Falso, el juego social del impostor: todos tienen la misma palabra menos uno. Con el móvil, en persona o a distancia.">
 <meta name="theme-color" content="#0b0b0d">
 <link rel="manifest" href="manifest.json">
@@ -3343,7 +3345,7 @@ const PID=(()=>{let p=lsGet('impostor-pid');if(typeof p!=='string'||p.length<8){
 const RALPH='23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 function newRoomCode(){const a=crypto.getRandomValues(new Uint8Array(5));let s='';for(const b of a)s+=RALPH[b%RALPH.length];return s}
 function cleanRoomCode(x){const s=String(x||'').toUpperCase().replace(/[^0-9A-Z]/g,'');return s.length===5&&[...s].every(c=>RALPH.includes(c))?s:''}
-function codeFromInput(str){const m=String(str||'').match(/#s=([0-9A-Za-z]{5})/);return cleanRoomCode(m?m[1]:str)}
+function codeFromInput(str){const m=String(str||'').match(/[?&#]s=([0-9A-Za-z]{5})/);return cleanRoomCode(m?m[1]:str)}
 const roomLink=code=>location.href.split('#')[0]+'#s='+code;
 function saveRoom(){if(ROOM)lsSet('impostor-room',ROOM);else lsDel('impostor-room')}
 function loadRoom(){const r=lsGet('impostor-room');return r&&cleanRoomCode(r.code)&&typeof r.name==='string'&&r.name?r:null}
@@ -5269,7 +5271,7 @@ function soloRestore(){
 }
 
 /* ---------- Arranque ---------- */
-const cleanUrl=()=>{try{history.replaceState(null,'',location.href.split('#')[0])}catch(e){}};
+const cleanUrl=()=>{try{const u=new URL(location.href);u.hash='';u.searchParams.delete('s');history.replaceState(null,'',u.pathname+u.search)}catch(e){}};
 /* Enlaces: #s=CODIGO (sala en línea) o #j=... (partida sin conexión). Vale al abrir y si se vuelve a tocar un enlace en la misma pestaña. */
 /* Aviso de enlace antiguo: la creación con QR/enlace de "sin conexión" se sustituyó por el modo de un
    solo móvil, así que un #j= ya no se puede reconstruir salvo que sea justo la partida que ya tenías
@@ -5278,13 +5280,23 @@ function oldLinkNotice(){
   cleanUrl();show('s-home');
   sheet(`<h3>Enlace antiguo</h3><p>Este enlace es de una versión antigua. Crea una partida nueva.</p><button class="act" id="olOk">Vale</button>`,()=>{$('olOk').onclick=closeSheet});
 }
+/* Quien abre un enlace de sala en el navegador del iPhone (no tiene la app o el enlace no la abrió): ofrecerle la App Store */
+const APP_STORE='https://apps.apple.com/es/app/id6821636943';
+function ofreceApp(code){
+  if(!/iPhone|iPad|iPod/.test(navigator.userAgent))return;
+  setTimeout(()=>sheet(`<h3>Juega con la app</h3><p>Punto Falso va mejor con la app gratuita. Si ya la tienes y estás en Safari, toca «Abrir» en el aviso de arriba y entrarás directo en la sala <b>${code}</b>.</p>
+    <a class="act" id="apStore" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" href="${APP_STORE}" target="_blank" rel="noopener">Descargar en la App Store</a><button class="link" id="apWeb">Seguir en el navegador</button>`,()=>{
+    $('apWeb').onclick=closeSheet;
+  }),400);
+}
 function handleLink(ret){
-  const roomHash=(location.hash.match(/#s=([0-9A-Za-z]{5})/)||[])[1];
+  /* enlace de sala: ?s=CODIGO (el que crea la app) o el antiguo #s=CODIGO */
+  const roomHash=(location.search.match(/[?&]s=([0-9A-Za-z]{5})/)||location.hash.match(/#s=([0-9A-Za-z]{5})/)||[])[1];
   const fromLink=roomHash?null:parseLink(location.hash);
   const roomCode=roomHash?cleanRoomCode(roomHash):(ret&&ret.room)||'';
   if(roomHash||(ret&&ret.room)){
     cleanUrl();
-    if(ROOM&&ROOM.code===roomCode)renderAll();else openJoin(roomCode);
+    if(ROOM&&ROOM.code===roomCode)renderAll();else{openJoin(roomCode);if(roomHash)ofreceApp(roomCode)}
     return true;
   }
   const got=fromLink||ret;
